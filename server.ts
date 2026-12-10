@@ -1518,6 +1518,88 @@ async function startServer() {
   });
 
   // --- M-PESA PAYMENTS & RECEIPTS ---
+  app.get('/api/search', requireAuth, (req: AuthedRequest, res) => {
+    const query = String(req.query.q || '').trim();
+    const needle = query.toLowerCase();
+    if (needle.length < 2) {
+      res.json({ query, total: 0, results: [] });
+      return;
+    }
+    const db = loadDb();
+    const userId = req.user!.id;
+    type Hit = { type: 'conversation' | 'file' | 'note' | 'project'; id: string; title: string; snippet: string; updatedAt: string };
+    const results: Hit[] = [];
+
+    const snippet = (text: string) => {
+      const idx = text.toLowerCase().indexOf(needle);
+      if (idx < 0) return text.slice(0, 140).trim();
+      const start = Math.max(0, idx - 50);
+      const end = Math.min(text.length, idx + needle.length + 90);
+      return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`;
+    };
+
+    for (const conversation of db.conversations) {
+      if (conversation.userId !== userId) continue;
+      const hit = conversation.messages.find((m) => (m.content || '').toLowerCase().includes(needle));
+      if (conversation.title.toLowerCase().includes(needle) || hit) {
+        results.push({
+          type: 'conversation',
+          id: conversation.id,
+          title: conversation.title || 'Untitled conversation',
+          snippet: hit ? snippet(hit.content) : 'Title match',
+          updatedAt: conversation.updatedAt || conversation.createdAt,
+        });
+      }
+    }
+
+    for (const file of db.files) {
+      if (file.userId !== userId) continue;
+      if (file.name.toLowerCase().includes(needle)) {
+        results.push({
+          type: 'file',
+          id: file.id,
+          title: file.name,
+          snippet: `${file.kind} · ${(file.sizeBytes / 1024).toFixed(0)} KB`,
+          updatedAt: file.createdAt,
+        });
+      }
+    }
+
+    for (const note of db.notes) {
+      if (note.userId !== userId) continue;
+      if (note.title.toLowerCase().includes(needle) || note.content.toLowerCase().includes(needle)) {
+        results.push({
+          type: 'note',
+          id: note.id,
+          title: note.title || 'Untitled note',
+          snippet: snippet(note.content || note.title),
+          updatedAt: note.updatedAt || note.createdAt,
+        });
+      }
+    }
+
+    for (const project of db.projects) {
+      if (project.userId !== userId) continue;
+      const taskHit = (project.tasks || []).find((t) => (t.title || '').toLowerCase().includes(needle));
+      if (
+        project.name.toLowerCase().includes(needle) ||
+        (project.description || '').toLowerCase().includes(needle) ||
+        taskHit
+      ) {
+        results.push({
+          type: 'project',
+          id: project.id,
+          title: project.name || 'Untitled project',
+          snippet: taskHit ? `Task: ${taskHit.title}` : snippet(project.description || project.name),
+          updatedAt: project.updatedAt || project.createdAt,
+        });
+      }
+    }
+
+    results.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    res.json({ query, total: results.length, results: results.slice(0, 40) });
+  });
+
   app.get('/api/notifications', requireAuth, (req: AuthedRequest, res) => {
     const db = loadDb();
     const prefs = resolveNotificationPreferences(req.user!.notificationPreferences);
@@ -2503,6 +2585,64 @@ async function startServer() {
   });
 
   // --- PROTECTED GLOBAL ADMIN & STAFF CONSOLE ---
+  app.get('/api/admin/refunds', requireAuth, requireConsoleAccess(), (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const refunds = db.payments
+      .filter((p) => p.refundStatus && p.refundStatus !== 'none')
+      .sort((a, b) =>
+        String(b.refundRequestedAt || b.createdAt).localeCompare(String(a.refundRequestedAt || a.createdAt))
+      );
+    res.json({ refunds });
+  });
+
+  app.post(
+    '/api/admin/refunds/:id/decision',
+    requireAuth,
+    requireAdmin,
+    async (req: AuthedRequest, res) => {
+      const { decision, reversalCode } = (req.body || {}) as {
+        decision?: string;
+        reversalCode?: string;
+      };
+      if (!decision || !['approved', 'declined', 'completed'].includes(decision)) {
+        res.status(400).json({ error: 'Decision must be approved, declined or completed.' });
+        return;
+      }
+      const code = String(reversalCode || '').trim();
+      if (decision === 'completed' && !code) {
+        res.status(400).json({
+          error: 'Record the M-Pesa reversal code before marking a refund completed.',
+        });
+        return;
+      }
+
+      let updated: MpesaPayment | null = null;
+      await saveDb((store) => {
+        const payment = store.payments.find((p) => p.id === req.params.id);
+        if (!payment) return;
+        payment.refundStatus = decision as MpesaPayment['refundStatus'];
+        payment.refundDecidedAt = new Date().toISOString();
+        if (code) payment.refundReversalCode = code;
+        updated = payment;
+        store.securityEvents.unshift({
+          id: crypto.randomUUID(),
+          type: 'refund_decision',
+          actorEmail: req.user!.email,
+          detail: `Refund for ${payment.planName} (${payment.mpesaCode}) marked ${decision}${
+            code ? ` with reversal code ${code}` : ''
+          }.`,
+          createdAt: new Date().toISOString(),
+        });
+      });
+
+      if (!updated) {
+        res.status(404).json({ error: 'Payment not found.' });
+        return;
+      }
+      res.json({ payment: updated });
+    }
+  );
+
   app.get('/api/admin/overview', requireAuth, requireConsoleAccess(), (req: AuthedRequest, res) => {
     const db = loadDb();
     const verifiedPayments = db.payments.filter((p) => p.status === 'verified');
