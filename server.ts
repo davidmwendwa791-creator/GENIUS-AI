@@ -38,6 +38,13 @@ import {
   nextReceiptNumber,
 } from './server/payments.ts';
 import {
+  applyReadState,
+  buildNotificationFeed,
+  countUnread,
+  resolveNotificationPreferences,
+} from './server/notifications.ts';
+import type { NotificationPreferences } from './src/types/genius.ts';
+import {
   FALLBACK_TEXT_MODEL,
   GeminiServiceError,
   PRIMARY_TEXT_MODEL,
@@ -1511,6 +1518,45 @@ async function startServer() {
   });
 
   // --- M-PESA PAYMENTS & RECEIPTS ---
+  app.get('/api/notifications', requireAuth, (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const prefs = resolveNotificationPreferences(req.user!.notificationPreferences);
+    const feed = buildNotificationFeed(
+      req.user!.id,
+      { payments: db.payments, securityEvents: db.securityEvents, userEmail: req.user!.email },
+      prefs
+    );
+    const readAt = req.user!.notificationReadAt || null;
+    res.json({
+      notifications: applyReadState(feed, readAt),
+      unread: countUnread(feed, readAt),
+      preferences: prefs,
+      readAt,
+    });
+  });
+
+  app.post('/api/notifications/read', requireAuth, async (req: AuthedRequest, res) => {
+    const readAt = new Date().toISOString();
+    await saveDb((store) => {
+      const stored = store.users.find((u) => u.id === req.user!.id);
+      if (stored) stored.notificationReadAt = readAt;
+    });
+    res.json({ ok: true, readAt });
+  });
+
+  app.put('/api/notifications/preferences', requireAuth, async (req: AuthedRequest, res) => {
+    const incoming = (req.body || {}) as Partial<NotificationPreferences>;
+    const preferences = resolveNotificationPreferences({
+      ...req.user!.notificationPreferences,
+      ...incoming,
+    });
+    await saveDb((store) => {
+      const stored = store.users.find((u) => u.id === req.user!.id);
+      if (stored) stored.notificationPreferences = preferences;
+    });
+    res.json({ preferences });
+  });
+
   app.get('/api/payments/my', requireAuth, (req: AuthedRequest, res) => {
     const db = loadDb();
     const payments = db.payments
