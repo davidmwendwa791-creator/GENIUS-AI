@@ -66,6 +66,22 @@
     transition: background-color 180ms ease, color 180ms ease;
   }
 
+  /* Mobile stability: the shell owns scrolling, not the document. This prevents
+     the composer being pushed off-screen and stops double-scroll rubber-banding. */
+  html,
+  body,
+  #root {
+    height: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
@@ -239,6 +255,29 @@ pre code.hljs {
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0.35rem 0;
+}
+
+/* Horizontal chip rows (mode switchers, action bars) on small screens */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Keep the mobile composer above the software keyboard and any home indicator */
+.composer-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+html[data-keyboard-open="true"] .composer-safe {
+  padding-bottom: 0.5rem;
+}
+
+html[data-keyboard-open="true"] .composer-hint {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
