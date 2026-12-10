@@ -20,6 +20,7 @@ import { AccountDashboard } from './components/AccountDashboard.tsx';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AuthAccountModal } from './components/AuthAccountModal.tsx';
 import { ChatWorkspace } from './components/ChatWorkspace.tsx';
+import { GlobalSearch } from './components/GlobalSearch.tsx';
 import { NotificationCenter } from './components/NotificationCenter.tsx';
 import { PersonalizationModal } from './components/PersonalizationModal.tsx';
 import { SubscriptionsMpesa } from './components/SubscriptionsMpesa.tsx';
@@ -155,6 +156,7 @@ export default function App() {
   const [historySearch, setHistorySearch] = useState('');
   const [savedOnly, setSavedOnly] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(() => loadLocalTheme());
@@ -415,6 +417,14 @@ export default function App() {
 
         {/* Zone 3: Single Primary Action */}
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search workspace"
+            className="rounded-xl p-2 text-[#42352F] transition hover:bg-[#F3E9DC] dark:text-[#D9CCBE] dark:hover:bg-[#302626]"
+          >
+            <Search className="h-5 w-5" />
+          </button>
           <NotificationCenter
             user={user}
             onNavigate={(href) => {
@@ -457,6 +467,18 @@ export default function App() {
           {announcement}
         </div>
       )}
+
+      {/* Global search across the signed-in user's own workspace */}
+      <GlobalSearch
+        user={user}
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onOpenConversation={(id) => {
+          setActiveConvId(id);
+          setActiveTab('chat');
+        }}
+        onOpenWorkspace={() => setActiveTab('dashboard')}
+      />
 
       {/* Main Content Layout */}
       <div className="relative flex flex-1 overflow-hidden">

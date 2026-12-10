@@ -16,6 +16,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { AdminRefunds } from './AdminRefunds.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { apiFetch, getAuthToken } from '../lib/api.ts';
 import type {
@@ -1316,6 +1317,9 @@ export function AdminDashboard({
             )}
           </>
         )}
+      </div>
+      <div className="mt-4">
+        <AdminRefunds onNotify={onNotify} />
       </div>
     </div>
   );
