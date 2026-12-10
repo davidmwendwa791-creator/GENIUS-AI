@@ -1705,7 +1705,8 @@ async function startServer() {
 
     const db = loadDb();
     const plan = db.plans.find((p) => p.id === planId && p.isActive);
-    if (!plan || !isPlanPayable(plan)) {
+    const planAmountKes = plan?.monthlyPriceKes ?? 0;
+    if (!plan || !isPlanPayable(plan) || planAmountKes <= 0) {
       res.status(400).json({ error: 'Select a valid paid plan for STK Push.' });
       return;
     }
@@ -1760,7 +1761,7 @@ async function startServer() {
           Password: password,
           Timestamp: timestamp,
           TransactionType: 'CustomerPayBillOnline',
-          Amount: plan.monthlyPriceKes,
+          Amount: planAmountKes,
           PartyA: cleanPhone,
           PartyB: shortcode,
           PhoneNumber: cleanPhone,
@@ -1785,7 +1786,7 @@ async function startServer() {
         userEmail: user.email,
         planId: plan.id,
         planName: plan.name,
-        amountKes: plan.monthlyPriceKes,
+        amountKes: planAmountKes,
         phoneNumber: `+${cleanPhone}`,
         mpesaCode: 'STK-PENDING',
         method: 'daraja_stk' as const,
