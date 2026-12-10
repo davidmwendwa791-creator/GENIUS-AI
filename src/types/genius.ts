@@ -81,6 +81,9 @@ export interface NotificationPreferences {
 }
 
 export interface UserProfile {
+  /** ISO timestamp of the last time the user marked the notification feed as read. */
+  notificationReadAt?: string;
+  notificationPreferences?: Partial<NotificationPreferences>;
   id: string;
   fullName: string;
   email: string;
