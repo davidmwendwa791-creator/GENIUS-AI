@@ -75,6 +75,14 @@ export function SubscriptionsMpesa({
       if (user) {
         const payRes = await apiFetch<{ payments: MpesaPayment[] }>('/api/payments/my');
         setPayments(payRes.payments);
+        try {
+          const saved = await apiFetch<{ paymentPhoneNumber: string | null }>(
+            '/api/account/payment-phone'
+          );
+          if (saved.paymentPhoneNumber) setPhone(saved.paymentPhoneNumber);
+        } catch {
+          // A saved payment number is optional; the customer can still type one.
+        }
       } else {
         setPayments([]);
       }
@@ -98,7 +106,7 @@ export function SubscriptionsMpesa({
     }
     setSelectedPlan(plan);
     setPaymentMethod('manual');
-    if (user.countryCode === '+254' && user.phoneNumber) {
+    if (!phone.trim() && user.countryCode === '+254' && user.phoneNumber) {
       setPhone(user.phoneNumber);
     }
   };
@@ -152,6 +160,23 @@ export function SubscriptionsMpesa({
       onNotify(err instanceof Error ? err.message : 'STK Push failed.', 'error');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleRefundRequest = async (payment: MpesaPayment) => {
+    const reason = window.prompt(
+      `Request a refund for ${payment.receiptNumber || payment.planName}? Tell us briefly why (optional).`
+    );
+    if (reason === null) return;
+    try {
+      const res = await apiFetch<{ payment: MpesaPayment; message: string }>(
+        `/api/payments/${payment.id}/refund-request`,
+        { method: 'POST', body: JSON.stringify({ reason }) }
+      );
+      setPayments((prev) => prev.map((p) => (p.id === res.payment.id ? res.payment : p)));
+      onNotify(res.message);
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Refund request failed.', 'error');
     }
   };
 
@@ -500,6 +525,10 @@ export function SubscriptionsMpesa({
                           placeholder="0712345678 or 254712345678"
                           className="w-full rounded-xl border border-[#DFD2C1] bg-[#FFFDF9] px-3.5 py-2.5 text-sm font-mono text-[#211B1B] focus:border-[#D8B77C] focus:outline-none dark:border-[#42352F] dark:bg-[#211B1B] dark:text-[#F3E9DC]"
                         />
+                        <p className="mt-1.5 text-[11px] text-[#705D54] dark:text-[#A99B8F]">
+                          Accepted formats: 0712 345 678, 712345678, 254712345678 or +254712345678.
+                          This number is saved to your account for future payments.
+                        </p>
                       </div>
 
                       <div>
@@ -551,6 +580,17 @@ export function SubscriptionsMpesa({
                             className="w-full rounded-xl border border-[#DFD2C1] bg-[#FFFDF9] py-2.5 pr-3.5 pl-10 text-sm font-mono text-[#211B1B] focus:border-[#D8B77C] focus:outline-none dark:border-[#42352F] dark:bg-[#211B1B] dark:text-[#F3E9DC]"
                           />
                         </div>
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-[#705D54] dark:text-[#A99B8F]">
+                          You will be charged{' '}
+                          <strong className="text-[#211B1B] dark:text-[#F3E9DC]">
+                            {formatKes(selectedPlan.monthlyPriceKes)}
+                          </strong>{' '}
+                          on{' '}
+                          <strong className="font-mono text-[#211B1B] dark:text-[#F3E9DC]">
+                            {phone.trim() || 'the number you enter'}
+                          </strong>
+                          . Enter your PIN only in the Safaricom prompt — GENIUS AI never asks for it.
+                        </p>
                       </div>
 
                       <button
@@ -678,6 +718,20 @@ export function SubscriptionsMpesa({
                           </button>
                         ) : (
                           <span className="text-[#705D54] dark:text-[#A99B8F]">—</span>
+                        )}
+                        {pay.status === 'verified' && pay.refundStatus !== 'requested' && (
+                          <button
+                            type="button"
+                            onClick={() => handleRefundRequest(pay)}
+                            className="mt-1 block w-full text-[11px] font-medium text-[#846128] underline-offset-2 hover:underline dark:text-[#E8CEA0]"
+                          >
+                            Request refund
+                          </button>
+                        )}
+                        {pay.refundStatus === 'requested' && (
+                          <span className="mt-1 block text-[11px] text-[#705D54] dark:text-[#A99B8F]">
+                            Refund under review
+                          </span>
                         )}
                       </td>
                     </tr>
