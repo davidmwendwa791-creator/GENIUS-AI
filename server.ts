@@ -43,7 +43,7 @@ import {
   countUnread,
   resolveNotificationPreferences,
 } from './server/notifications.ts';
-import type { NotificationPreferences } from './src/types/genius.ts';
+import type { MpesaPayment, NotificationPreferences } from './src/types/genius.ts';
 import {
   FALLBACK_TEXT_MODEL,
   GeminiServiceError,
