@@ -180,6 +180,8 @@ export interface MpesaPayment {
   createdAt: string;
   verifiedAt: string | null;
   refundStatus?: 'none' | 'requested' | 'approved' | 'declined' | 'completed';
+  refundReversalCode?: string;
+  refundDecidedAt?: string;
   refundReason?: string;
   refundRequestedAt?: string;
 }
