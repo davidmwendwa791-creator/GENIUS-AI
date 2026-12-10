@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   AiUsageLog,
+  AppNotification,
   ContentReport,
   Conversation,
   DeveloperApiKey,
@@ -50,6 +51,7 @@ export interface DatabaseSchema {
   payments: MpesaPayment[];
   tickets: SupportTicket[];
   usageLogs: AiUsageLog[];
+  notifications: AppNotification[];
   securityEvents: SecurityAuditEvent[];
   passwordResets: PasswordResetRecord[];
   settings: PlatformSettings;
@@ -187,6 +189,7 @@ function defaultDatabase(): DatabaseSchema {
     payments: [],
     tickets: [],
     usageLogs: [],
+    notifications: [],
     securityEvents: [],
     passwordResets: [],
     settings: {
