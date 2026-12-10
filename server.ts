@@ -22,6 +22,24 @@ import {
   type StoredUser,
 } from './server/db.ts';
 import {
+  KENYAN_MOBILE_MSISDN,
+  formatKenyanPhone,
+  maskPhone,
+  normalizeKenyanPhone,
+  samePhoneNumber,
+  validateKenyanPhone,
+} from './server/phone.ts';
+import {
+  darajaPassword,
+  darajaTimestamp,
+  decideStkCallback,
+  describePaymentStatus,
+  findPaymentByCode,
+  findPendingPaymentForPlan,
+  isPlanPayable,
+  nextReceiptNumber,
+} from './server/payments.ts';
+import {
   FALLBACK_TEXT_MODEL,
   GeminiServiceError,
   PRIMARY_TEXT_MODEL,
@@ -192,15 +210,7 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-function normalizeKenyanPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
-  if (digits.startsWith('254') && digits.length === 12) return digits;
-  if (digits.startsWith('0') && digits.length === 10) return `254${digits.slice(1)}`;
-  if ((digits.startsWith('7') || digits.startsWith('1')) && digits.length === 9) {
-    return `254${digits}`;
-  }
-  return digits;
-}
+// Phone helpers live in server/phone.ts so they can be unit tested.
 
 async function startServer() {
   const app = express();
@@ -1511,6 +1521,86 @@ async function startServer() {
     res.json({ payments });
   });
 
+  // Saved M-Pesa payment number (separate from the login phone number).
+  app.get('/api/account/payment-phone', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.user!;
+    const stored = (user.paymentPhoneNumber || '').trim();
+    const check = stored ? validateKenyanPhone(stored) : null;
+    res.json({
+      paymentPhoneNumber: check?.ok ? check.e164 : null,
+      display: check?.ok ? check.display : null,
+      masked: check?.ok ? check.masked : null,
+      loginPhoneMasked: user.phoneNumber ? maskPhone(normalizeKenyanPhone(user.phoneNumber)) : null,
+    });
+  });
+
+  app.put('/api/account/payment-phone', requireAuth, async (req: AuthedRequest, res) => {
+    const { phoneNumber } = req.body as { phoneNumber?: string };
+    const check = validateKenyanPhone(phoneNumber || '');
+    if (!check.ok) {
+      res.status(400).json({ error: check.reason });
+      return;
+    }
+    const now = new Date().toISOString();
+    await saveDb((store) => {
+      const target = store.users.find((u) => u.id === req.user!.id);
+      if (!target) return;
+      target.paymentPhoneNumber = check.e164;
+      target.updatedAt = now;
+    });
+    res.json({
+      message: 'M-Pesa payment number saved.',
+      paymentPhoneNumber: check.e164,
+      display: check.display,
+      masked: check.masked,
+    });
+  });
+
+  // Refund requests are recorded for review; Daraja reversals are executed by
+  // the business, so this never claims that money has been returned.
+  app.post('/api/payments/:id/refund-request', requireAuth, async (req: AuthedRequest, res) => {
+    const { reason } = req.body as { reason?: string };
+    const outcome: { status: number; body: Record<string, unknown> } = {
+      status: 500,
+      body: { error: 'Refund request could not be recorded.' },
+    };
+
+    await saveDb((store) => {
+      const payment = store.payments.find(
+        (p) => p.id === req.params.id && p.userId === req.user!.id
+      );
+      if (!payment) {
+        outcome.status = 404;
+        outcome.body = { error: 'Payment not found.' };
+        return;
+      }
+      if (payment.status !== 'verified') {
+        outcome.status = 400;
+        outcome.body = { error: 'Only a verified payment can be refunded.' };
+        return;
+      }
+      if (payment.refundStatus === 'requested') {
+        outcome.status = 409;
+        outcome.body = {
+          error: 'A refund for this payment is already under review.',
+          payment,
+        };
+        return;
+      }
+      payment.refundStatus = 'requested';
+      payment.refundReason = (reason || '').trim().slice(0, 500);
+      payment.refundRequestedAt = new Date().toISOString();
+      outcome.status = 202;
+      outcome.body = {
+        payment,
+        message:
+          'Refund request recorded for review. M-Pesa reversals must be approved and executed from the business Daraja account, so no money has been returned yet.',
+      };
+    });
+
+    res.status(outcome.status).json(outcome.body);
+  });
+
   app.post('/api/payments/mpesa/submit', requireAuth, async (req: AuthedRequest, res) => {
     const user = req.user!;
     const { planId, phoneNumber, mpesaCode } = req.body as {
@@ -1526,13 +1616,14 @@ async function startServer() {
       return;
     }
 
-    const cleanPhone = normalizeKenyanPhone(phoneNumber || '');
-    if (!/^254[17]\d{8}$/.test(cleanPhone)) {
-      res.status(400).json({
-        error: 'Enter a valid Kenyan M-Pesa phone number (e.g. 0712345678 or 254712345678).',
-      });
+    const phoneCheck = validateKenyanPhone(
+      (phoneNumber || '').trim() || user.paymentPhoneNumber || ''
+    );
+    if (!phoneCheck.ok) {
+      res.status(400).json({ error: phoneCheck.reason });
       return;
     }
+    const cleanPhone = phoneCheck.msisdn;
 
     const cleanCode = (mpesaCode || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{10}$/.test(cleanCode)) {
@@ -1542,7 +1633,7 @@ async function startServer() {
       return;
     }
 
-    if (db.payments.some((p) => p.mpesaCode === cleanCode)) {
+    if (findPaymentByCode(db.payments, cleanCode)) {
       res.status(409).json({
         error: 'This M-Pesa transaction code has already been submitted.',
       });
@@ -1570,6 +1661,13 @@ async function startServer() {
 
     await saveDb((store) => {
       store.payments.unshift(payment);
+      // Remember the number the customer actually used, so the next charge
+      // pre-fills it instead of asking again.
+      const owner = store.users.find((u) => u.id === user.id);
+      if (owner && !samePhoneNumber(owner.paymentPhoneNumber || '', cleanPhone)) {
+        owner.paymentPhoneNumber = `+${cleanPhone}`;
+        owner.updatedAt = new Date().toISOString();
+      }
     });
 
     res.status(201).json({
@@ -1609,16 +1707,31 @@ async function startServer() {
 
     const db = loadDb();
     const plan = db.plans.find((p) => p.id === planId && p.isActive);
-    if (!plan || !plan.monthlyPriceKes || plan.monthlyPriceKes <= 0) {
+    if (!plan || !isPlanPayable(plan)) {
       res.status(400).json({ error: 'Select a valid paid plan for STK Push.' });
       return;
     }
 
-    const cleanPhone = normalizeKenyanPhone(phoneNumber || '');
-    if (!/^254[17]\d{8}$/.test(cleanPhone)) {
-      res.status(400).json({ error: 'Enter a valid Kenyan M-Pesa phone number (2547XXXXXXXX).' });
+    // Never ask a customer to pay twice for the same plan while the first
+    // PIN prompt is still outstanding.
+    const pendingDuplicate = findPendingPaymentForPlan(db.payments, user.id, plan.id);
+    if (pendingDuplicate) {
+      res.status(409).json({
+        error: `An M-Pesa request for ${plan.name} is already waiting for your PIN. Complete it on your phone, or wait a few minutes before trying again.`,
+        payment: pendingDuplicate,
+        statusLabel: describePaymentStatus(pendingDuplicate.status),
+      });
       return;
     }
+
+    const requestedPhone =
+      (phoneNumber || '').trim() || user.paymentPhoneNumber || user.phoneNumber || '';
+    const phoneCheck = validateKenyanPhone(requestedPhone);
+    if (!phoneCheck.ok) {
+      res.status(400).json({ error: phoneCheck.reason });
+      return;
+    }
+    const cleanPhone = phoneCheck.msisdn;
 
     try {
       const baseUrl =
@@ -1635,11 +1748,8 @@ async function startServer() {
         throw new Error('Daraja OAuth did not return an access token.');
       }
 
-      const timestamp = new Date()
-        .toISOString()
-        .replace(/[-T:.Z]/g, '')
-        .slice(0, 14);
-      const password = Buffer.from(`${shortcode}${passkey}${timestamp}`).toString('base64');
+      const timestamp = darajaTimestamp();
+      const password = darajaPassword(shortcode, passkey, timestamp);
 
       const stkResp = await fetch(`${baseUrl}/mpesa/stkpush/v1/processrequest`, {
         method: 'POST',
@@ -1692,6 +1802,11 @@ async function startServer() {
 
       await saveDb((store) => {
         store.payments.unshift(payment);
+        const owner = store.users.find((u) => u.id === user.id);
+        if (owner && !samePhoneNumber(owner.paymentPhoneNumber || '', cleanPhone)) {
+          owner.paymentPhoneNumber = `+${cleanPhone}`;
+          owner.updatedAt = new Date().toISOString();
+        }
       });
 
       res.status(201).json({
@@ -1725,30 +1840,36 @@ async function startServer() {
       const payment = store.payments.find(
         (p) => p.checkoutRequestId === stkCallback.CheckoutRequestID
       );
-      if (!payment || payment.status !== 'pending_verification') return;
+      if (!payment) return;
 
-      if (stkCallback.ResultCode === 0) {
-        const items = stkCallback.CallbackMetadata?.Item || [];
-        const receipt = items.find((i) => i.Name === 'MpesaReceiptNumber')?.Value;
-        const now = new Date().toISOString();
-        payment.status = 'verified';
-        payment.mpesaCode = receipt ? String(receipt) : payment.mpesaCode;
-        payment.receiptNumber = `GAI-${new Date().getFullYear()}-${String(
-          store.payments.filter((p) => p.status === 'verified').length + 1
-        ).padStart(5, '0')}`;
-        payment.verifiedBy = 'Safaricom Daraja Callback';
-        payment.verifiedAt = now;
+      // Amount verification, underpayment rejection and idempotency all live in
+      // server/payments.ts and are covered by tests/unit/payments.test.ts.
+      const decision = decideStkCallback(payment, stkCallback);
+      if (decision.action === 'ignore') return;
 
-        const targetUser = store.users.find((u) => u.id === payment.userId);
-        if (targetUser) {
-          targetUser.planId = payment.planId;
-          targetUser.planStatus = 'active';
-          targetUser.planExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-          targetUser.updatedAt = now;
-        }
-      } else {
+      const now = new Date().toISOString();
+
+      if (decision.action === 'reject') {
         payment.status = 'rejected';
-        payment.adminNote = stkCallback.ResultDesc || 'M-Pesa STK transaction cancelled or failed.';
+        payment.adminNote = decision.note;
+        payment.verifiedAt = now;
+        return;
+      }
+
+      payment.status = 'verified';
+      payment.amountKes = decision.amountKes;
+      if (decision.receipt) payment.mpesaCode = decision.receipt;
+      payment.receiptNumber = nextReceiptNumber(store.payments);
+      payment.verifiedBy = 'Safaricom Daraja Callback';
+      payment.verifiedAt = now;
+      payment.adminNote = decision.note;
+
+      const targetUser = store.users.find((u) => u.id === payment.userId);
+      if (targetUser) {
+        targetUser.planId = payment.planId;
+        targetUser.planStatus = 'active';
+        targetUser.planExpiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        targetUser.updatedAt = now;
       }
     });
 

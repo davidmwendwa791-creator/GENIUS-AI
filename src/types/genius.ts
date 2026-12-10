@@ -66,6 +66,8 @@ export interface UserProfile {
   email: string;
   countryCode: string;
   phoneNumber: string;
+  /** Separate from the login phone: the number M-Pesa is charged on. */
+  paymentPhoneNumber?: string;
   accountType: AccountType;
   companyName: string;
   bio: string;
@@ -154,6 +156,9 @@ export interface MpesaPayment {
   verifiedBy: string | null;
   createdAt: string;
   verifiedAt: string | null;
+  refundStatus?: 'none' | 'requested' | 'approved' | 'declined' | 'completed';
+  refundReason?: string;
+  refundRequestedAt?: string;
 }
 
 export interface SupportTicket {
