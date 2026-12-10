@@ -1,0 +1,289 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-midnight: #211B1B;
+  --color-mocha: #302626;
+  --color-champagne: #D8B77C;
+  --color-soft-gold: #E8CEA0;
+  --color-ivory: #F3E9DC;
+  --color-muted-rose: #805D68;
+  --color-bronze: #42352F;
+  --color-pearl: #FFFDF9;
+}
+
+:root {
+  --g-canvas: #FFFDF9;
+  --g-sidebar: #F3E9DC;
+  --g-surface: #FFFDF9;
+  --g-surface-alt: #EBE0D0;
+  --g-surface-elevated: #F7EFE4;
+  --g-surface-rose: #F3EAEB;
+  --g-border: #DFD2C1;
+  --g-border-subtle: #E6DAC9;
+  --g-text: #211B1B;
+  --g-text-muted: #42352F;
+  --g-text-soft: #6C5A52;
+  --g-gold: #D8B77C;
+  --g-gold-soft: #E8CEA0;
+  --g-gold-text: #846128;
+  --g-rose: #805D68;
+  --g-rose-text: #6E4B56;
+}
+
+.dark {
+  --g-canvas: #211B1B;
+  --g-sidebar: #302626;
+  --g-surface: #302626;
+  --g-surface-alt: #282020;
+  --g-surface-elevated: #382C2B;
+  --g-surface-rose: #34262A;
+  --g-border: #42352F;
+  --g-border-subtle: #42352F;
+  --g-text: #F3E9DC;
+  --g-text-muted: #D9CCC0;
+  --g-text-soft: #B5A499;
+  --g-gold: #D8B77C;
+  --g-gold-soft: #E8CEA0;
+  --g-gold-text: #E8CEA0;
+  --g-rose: #805D68;
+  --g-rose-text: #D7BAC3;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--g-canvas);
+    color: var(--g-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Official GENIUS AI Luxury Surfaces: Midnight Espresso, Dark Mocha, Warm Ivory, Champagne Gold, Soft Gold, Muted Rose & Antique Bronze */
+.surface-porcelain {
+  background-color: var(--g-surface);
+  border: 1px solid var(--g-border);
+  box-shadow:
+    0 12px 28px -18px rgba(33, 27, 27, 0.14),
+    0 1px 4px -1px rgba(33, 27, 27, 0.05);
+}
+
+.dark .surface-porcelain {
+  background-color: #302626;
+  border-color: #42352F;
+  box-shadow:
+    0 18px 36px -18px rgba(10, 7, 7, 0.72),
+    0 2px 8px -2px rgba(10, 7, 7, 0.42);
+}
+
+.surface-ivory {
+  background-color: #F3E9DC;
+  border: 1px solid #DFD2C1;
+}
+
+.dark .surface-ivory {
+  background-color: #282020;
+  border: 1px solid #42352F;
+}
+
+.surface-blush {
+  background-color: #F3EAEB;
+  border: 1px solid rgba(128, 93, 104, 0.34);
+}
+
+.dark .surface-blush {
+  background-color: #312529;
+  border: 1px solid rgba(128, 93, 104, 0.48);
+}
+
+.btn-champagne {
+  background: linear-gradient(135deg, #E8CEA0 0%, #D8B77C 60%, #C7A264 100%);
+  color: #211B1B;
+  font-weight: 600;
+  border: 1px solid rgba(232, 206, 160, 0.45);
+  box-shadow: 0 8px 20px -10px rgba(216, 183, 124, 0.35);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease, box-shadow 150ms ease;
+}
+
+.btn-champagne:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -10px rgba(216, 183, 124, 0.45);
+}
+
+.btn-champagne:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-obsidian {
+  background-color: #211B1B;
+  color: #F3E9DC;
+  border: 1px solid #42352F;
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, opacity 150ms ease;
+}
+
+.btn-obsidian:hover:not(:disabled) {
+  background-color: #302626;
+  transform: translateY(-1px);
+}
+
+.dark .btn-obsidian {
+  background: linear-gradient(135deg, #E8CEA0 0%, #D8B77C 100%);
+  color: #211B1B;
+  border-color: rgba(232, 206, 160, 0.45);
+}
+
+.dark .btn-obsidian:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+/* Luxury Code Syntax Highlighting (Midnight Espresso + Champagne Gold + Soft Gold + Warm Ivory + Muted Rose) */
+pre code.hljs {
+  display: block;
+  color: #F3E9DC;
+  background: transparent;
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: #9D8D83;
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-type {
+  color: #D8B77C;
+  font-weight: 500;
+}
+
+.hljs-string,
+.hljs-attr,
+.hljs-template-tag,
+.hljs-template-variable {
+  color: #E8CEA0;
+}
+
+.hljs-title,
+.hljs-title\.function_,
+.hljs-section,
+.hljs-name {
+  color: #F3E9DC;
+  font-weight: 600;
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable {
+  color: #DFC7A0;
+}
+
+.hljs-built_in,
+.hljs-title\.class_,
+.hljs-params {
+  color: #C99AA9;
+}
+
+.hljs-operator,
+.hljs-punctuation {
+  color: #C5B6AC;
+}
+
+.hljs-addition {
+  color: #9EE6B8;
+}
+
+.hljs-deletion {
+  color: #E39BAE;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(216, 183, 124, 0.34);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(216, 183, 124, 0.56);
+}
+
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-font-scale="small"] {
+  font-size: 14.5px;
+}
+
+html[data-font-scale="medium"] {
+  font-size: 16px;
+}
+
+html[data-font-scale="large"] {
+  font-size: 18px;
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-high-contrast="true"] {
+  --g-border: #846128;
+  --g-border-subtle: #A88751;
+  --g-text-soft: #211B1B;
+}
+
+html[data-high-contrast="true"].dark {
+  --g-border: #D8B77C;
+  --g-border-subtle: #B5925A;
+  --g-text-soft: #F3E9DC;
+}
+
+:focus-visible {
+  outline: 2px solid #D8B77C;
+  outline-offset: 2px;
+}
+

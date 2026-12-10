@@ -1,0 +1,6 @@
+{
+  "name": "GENIUS AI",
+  "description": "THINK BEYOND. ACHIEVE MORE. Your Intelligent Companion. Your World of Possibilities.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
