@@ -60,6 +60,26 @@ export interface SubscriptionPlan {
   updatedAt: string;
 }
 
+export interface AppNotification {
+  id: string;
+  userId: string;
+  category: 'payment' | 'subscription' | 'security' | 'task' | 'usage' | 'system';
+  title: string;
+  body: string;
+  href: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreferences {
+  payment: boolean;
+  subscription: boolean;
+  security: boolean;
+  task: boolean;
+  usage: boolean;
+  system: boolean;
+}
+
 export interface UserProfile {
   id: string;
   fullName: string;
