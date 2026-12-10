@@ -21,6 +21,7 @@ import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AuthAccountModal } from './components/AuthAccountModal.tsx';
 import { ChatWorkspace } from './components/ChatWorkspace.tsx';
 import { GlobalSearch } from './components/GlobalSearch.tsx';
+import { InstallAppButton } from './components/InstallAppButton.tsx';
 import { NotificationCenter } from './components/NotificationCenter.tsx';
 import { PersonalizationModal } from './components/PersonalizationModal.tsx';
 import { SubscriptionsMpesa } from './components/SubscriptionsMpesa.tsx';
@@ -417,6 +418,7 @@ export default function App() {
 
         {/* Zone 3: Single Primary Action */}
         <div className="flex shrink-0 items-center gap-2">
+          <InstallAppButton />
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
