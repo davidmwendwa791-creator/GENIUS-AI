@@ -60,6 +60,8 @@ import { PlusMenu } from './PlusMenu.tsx';
 interface ChatWorkspaceProps {
   conversation: Conversation;
   user: UserProfile | null;
+  /** null = unknown/checking, false = no model provider configured */
+  aiConfigured?: boolean | null;
   personalization: PersonalizationConfig;
   onUpdateConversation: (conv: Conversation) => void;
   onDeleteConversation: (id: string) => void;
@@ -149,6 +151,7 @@ function formatModelLabel(model?: string): string {
 export function ChatWorkspace({
   conversation,
   user,
+  aiConfigured = null,
   personalization,
   onUpdateConversation,
   onDeleteConversation,
@@ -1530,6 +1533,17 @@ export function ChatWorkspace({
       {/* Bottom Anchored Auto-Expanding Chat Composer with Native Device Keyboard Support */}
       <div className="composer-safe shrink-0 border-t border-[#DFD2C1] bg-[#FFFDF9]/95 px-3.5 pt-3 backdrop-blur-md sm:px-6 dark:border-[#42352F] dark:bg-[#211B1B]/95">
         <div className="mx-auto max-w-3xl">
+          {aiConfigured === false && (
+            <div className="mb-2.5 flex items-start gap-2 rounded-xl border border-[#D8B77C]/70 bg-[#F3E9DC] px-3 py-2 text-xs font-medium text-[#42352F] dark:border-[#D8B77C]/35 dark:bg-[#302626] dark:text-[#E8CEA0]">
+              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                GENIUS Brain is not connected to a model provider yet. Add{' '}
+                <code className="font-mono text-[11px]">GEMINI_API_KEY</code> in Settings to enable
+                live answers. Conversations, tools, voice and account features stay available.
+              </span>
+            </div>
+          )}
+
           {isOffline && (
             <div className="surface-blush mb-2.5 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium">
               <WifiOff className="h-3.5 w-3.5 shrink-0" />
