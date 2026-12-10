@@ -94,7 +94,7 @@ test('validateKenyanPhone accepts good numbers and returns display + masked form
 });
 
 test('validateKenyanPhone rejects empty, alphabetic, too long and non-mobile numbers', () => {
-  for (const bad of ['', '   ', 'call me', '0712345', '2547123456789', '0700123456', '1234567890123456']) {
+  for (const bad of ['', '   ', 'call me', '0712345', '2547123456789', '0690123456', '1234567890123456']) {
     const result = validateKenyanPhone(bad);
     assert.equal(result.ok, false, `expected rejection for "${bad}"`);
     if (!result.ok) assert.ok(result.reason.length > 10);
