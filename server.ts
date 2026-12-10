@@ -22,7 +22,11 @@ import {
   type StoredUser,
 } from './server/db.ts';
 import {
+  FALLBACK_TEXT_MODEL,
   GeminiServiceError,
+  PRIMARY_TEXT_MODEL,
+  PRIMARY_TRANSCRIBE_MODEL,
+  TTS_MODEL,
   generateInteractiveQuiz,
   getAvailableModels,
   getAvailableVoices,
@@ -258,6 +262,30 @@ async function startServer() {
       geminiConfigured: isGeminiConfigured(),
       models: getAvailableModels(),
       voices: getAvailableVoices(),
+    });
+  });
+
+  // Genius Brain — transparent routing, availability and reliability surface
+  app.get('/api/brain/status', (_req, res) => {
+    const configured = isGeminiConfigured();
+    const totalGemini = runtimeMetrics.geminiSuccessCount + runtimeMetrics.geminiErrorCount;
+    res.json({
+      configured,
+      routing: {
+        reasoning: PRIMARY_TEXT_MODEL,
+        fallback: FALLBACK_TEXT_MODEL,
+        transcription: PRIMARY_TRANSCRIBE_MODEL,
+        speech: TTS_MODEL,
+      },
+      models: getAvailableModels(),
+      voices: getAvailableVoices(),
+      availabilityPct:
+        totalGemini > 0
+          ? Math.round((runtimeMetrics.geminiSuccessCount / totalGemini) * 1000) / 10
+          : null,
+      guidance: configured
+        ? 'GENIUS Brain is connected to the configured model provider.'
+        : 'GENIUS Brain has no model provider configured. Add GEMINI_API_KEY in Settings to enable live answers.',
     });
   });
 

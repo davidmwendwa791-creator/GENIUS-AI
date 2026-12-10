@@ -162,6 +162,21 @@ export default function App() {
   );
   const [announcement, setAnnouncement] = useState('');
   const [toast, setToast] = useState<{ msg: string; tone: 'info' | 'error' } | null>(null);
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<{ configured: boolean }>('/api/brain/status')
+      .then((res) => {
+        if (!cancelled) setAiConfigured(Boolean(res.configured));
+      })
+      .catch(() => {
+        if (!cancelled) setAiConfigured(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const notify = (msg: string, tone: 'info' | 'error' = 'info') => {
     setToast({ msg, tone });
@@ -645,6 +660,7 @@ export default function App() {
             <ChatWorkspace
               conversation={activeConversation}
               user={user}
+              aiConfigured={aiConfigured}
               personalization={personalization}
               onUpdateConversation={handleUpdateConversation}
               onDeleteConversation={handleDeleteConversation}
