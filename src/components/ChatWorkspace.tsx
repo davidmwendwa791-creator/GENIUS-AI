@@ -944,7 +944,7 @@ export function ChatWorkspace({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
+        <div className="no-scrollbar flex items-center gap-1 overflow-x-auto sm:flex-wrap sm:gap-1.5 sm:overflow-visible">
           {confirmClear ? (
             <div className="surface-blush flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs">
               <span className="font-medium">Clear messages?</span>
@@ -1528,7 +1528,7 @@ export function ChatWorkspace({
       </div>
 
       {/* Bottom Anchored Auto-Expanding Chat Composer with Native Device Keyboard Support */}
-      <div className="shrink-0 border-t border-[#DFD2C1] bg-[#FFFDF9]/95 px-3.5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:px-6 dark:border-[#42352F] dark:bg-[#211B1B]/95">
+      <div className="composer-safe shrink-0 border-t border-[#DFD2C1] bg-[#FFFDF9]/95 px-3.5 pt-3 backdrop-blur-md sm:px-6 dark:border-[#42352F] dark:bg-[#211B1B]/95">
         <div className="mx-auto max-w-3xl">
           {isOffline && (
             <div className="surface-blush mb-2.5 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium">
@@ -1678,7 +1678,7 @@ export function ChatWorkspace({
             </div>
           </div>
 
-          <p className="mt-1.5 hidden select-none text-center text-[11px] text-[#705D54] sm:block dark:text-[#A99B8F]">
+          <p className="composer-hint mt-1.5 hidden select-none text-center text-[11px] text-[#705D54] sm:block dark:text-[#A99B8F]">
             Enter to send · Shift + Enter for new line · Verify critical medical, legal, or financial decisions.
           </p>
         </div>
