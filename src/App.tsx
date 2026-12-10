@@ -20,6 +20,7 @@ import { AccountDashboard } from './components/AccountDashboard.tsx';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AuthAccountModal } from './components/AuthAccountModal.tsx';
 import { ChatWorkspace } from './components/ChatWorkspace.tsx';
+import { NotificationCenter } from './components/NotificationCenter.tsx';
 import { PersonalizationModal } from './components/PersonalizationModal.tsx';
 import { SubscriptionsMpesa } from './components/SubscriptionsMpesa.tsx';
 import { ToolsStudio } from './components/ToolsStudio.tsx';
@@ -413,7 +414,14 @@ export default function App() {
         </nav>
 
         {/* Zone 3: Single Primary Action */}
-        <div className="shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
+          <NotificationCenter
+            user={user}
+            onNavigate={(href) => {
+              if (href === '#payments') setActiveTab('plans');
+              else if (href === '#account') setActiveTab('dashboard');
+            }}
+          />
           {user ? (
             <button
               type="button"
