@@ -22,8 +22,6 @@ import {
   type StoredUser,
 } from './server/db.ts';
 import {
-  KENYAN_MOBILE_MSISDN,
-  formatKenyanPhone,
   maskPhone,
   normalizeKenyanPhone,
   samePhoneNumber,
