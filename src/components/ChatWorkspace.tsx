@@ -885,7 +885,7 @@ export function ChatWorkspace({
 
   return (
     <div
-      className="flex h-full flex-col bg-[#FFFDF9] dark:bg-[#211B1B]"
+      className="flex h-full min-h-0 flex-col bg-[#FFFDF9] dark:bg-[#211B1B]"
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -1089,7 +1089,7 @@ export function ChatWorkspace({
       {/* Open, Spacious Centered Conversation Area */}
       <div
         ref={scrollContainerRef}
-        className="relative flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8"
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-6 [-webkit-overflow-scrolling:touch] sm:px-6 sm:py-8"
       >
         {dragging && (
           <div className="pointer-events-none absolute inset-4 z-20 flex items-center justify-center rounded-3xl border-2 border-dashed border-[#D8B77C] bg-[#FFFDF9]/92 backdrop-blur-sm dark:bg-[#302626]/92">

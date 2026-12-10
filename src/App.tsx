@@ -332,7 +332,7 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-[#FFFDF9] text-[#211B1B] dark:bg-[#211B1B] dark:text-[#F3E9DC]">
+    <div className="flex h-[var(--g-app-height,100dvh)] flex-col overflow-hidden bg-[#FFFDF9] text-[#211B1B] dark:bg-[#211B1B] dark:text-[#F3E9DC]">
       <a
         href="#genius-main-viewport"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-xl focus:bg-[#D8B77C] focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#211B1B]"
