@@ -15,7 +15,15 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { Component, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  Component,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type TouchEvent as ReactTouchEvent,
+} from 'react';
 import { AccountDashboard } from './components/AccountDashboard.tsx';
 import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AuthAccountModal } from './components/AuthAccountModal.tsx';
@@ -23,6 +31,7 @@ import { ChatWorkspace } from './components/ChatWorkspace.tsx';
 import { GlobalSearch } from './components/GlobalSearch.tsx';
 import { InstallAppButton } from './components/InstallAppButton.tsx';
 import { NotificationCenter } from './components/NotificationCenter.tsx';
+import { PageStack } from './components/PageStack.tsx';
 import { PersonalizationModal } from './components/PersonalizationModal.tsx';
 import { SubscriptionsMpesa } from './components/SubscriptionsMpesa.tsx';
 import { ToolsStudio } from './components/ToolsStudio.tsx';
@@ -145,7 +154,35 @@ function createBlankConversation(): Conversation {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<AppTab>('chat');
+  const [activeTab, setActiveTabState] = useState<AppTab>('chat');
+  // Visited pages stay mounted, so switching never destroys scroll position, drafts or tool state.
+  // pageTransition tells the stack whether to slide over (push) or reveal the page beneath (pop).
+  const [mountedTabs, setMountedTabs] = useState<AppTab[]>(['chat']);
+  const [pageTransition, setPageTransition] = useState<'push' | 'pop' | 'none'>('none');
+  const tabHistory = useRef<AppTab[]>([]);
+  const drawerTouchStart = useRef<{ x: number; y: number } | null>(null);
+
+  const navigateTab = (next: AppTab) => {
+    if (next === activeTab) return;
+    tabHistory.current = [...tabHistory.current.filter((t) => t !== activeTab), activeTab].slice(-8);
+    setActiveTabState(next);
+    setPageTransition('push');
+    setMountedTabs((prev) => (prev.includes(next) ? prev : [...prev, next]));
+  };
+
+  /** Swipe the top page away to reveal the page it was covering. */
+  const revealPreviousPage = () => {
+    const history = tabHistory.current;
+    const previous = history[history.length - 1];
+    if (!previous) return;
+    tabHistory.current = history.slice(0, -1);
+    setActiveTabState(previous);
+    setPageTransition('pop');
+    setMountedTabs((prev) => (prev.includes(previous) ? prev : [...prev, previous]));
+  };
+
+  // Existing call sites keep calling setActiveTab(...); every switch now slides instead of snapping.
+  const setActiveTab = navigateTab;
   const [selectedTool, setSelectedTool] = useState<ToolId | undefined>(undefined);
   const [user, setUser] = useState<UserProfile | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -212,6 +249,16 @@ export default function App() {
       })
       .catch(() => undefined);
   }, []);
+
+  // Escape always closes the navigation drawer, so it can never trap the page.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen]);
 
   const loadUserConversations = async (loggedInUser: UserProfile) => {
     try {
@@ -359,7 +406,7 @@ export default function App() {
         Skip to main content
       </a>
       {/* Top Bar Contract: Zone 1 Brand — Zone 2 Single-line Nav — Zone 3 Primary Action */}
-      <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#DFD2C1] bg-[#FFFDF9]/95 px-4 backdrop-blur-md sm:gap-8 sm:px-6 dark:border-[#42352F] dark:bg-[#211B1B]/95">
+      <header className="relative z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#DFD2C1] bg-[#FFFDF9]/95 px-4 backdrop-blur-md sm:gap-8 sm:px-6 dark:border-[#42352F] dark:bg-[#211B1B]/95">
         {/* Zone 1: Single-line Brand Title */}
         <div className="flex items-center gap-3 shrink-0">
           <button
@@ -493,7 +540,21 @@ export default function App() {
         )}
 
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-[#DFD2C1] bg-[#F3E9DC] transition-transform duration-200 lg:static lg:translate-x-0 dark:border-[#42352F] dark:bg-[#302626] ${
+          onTouchStart={(event: ReactTouchEvent<HTMLElement>) => {
+            const touch = event.touches[0];
+            if (touch) drawerTouchStart.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(event: ReactTouchEvent<HTMLElement>) => {
+            const start = drawerTouchStart.current;
+            drawerTouchStart.current = null;
+            const touch = event.changedTouches[0];
+            if (!start || !touch) return;
+            const dx = touch.clientX - start.x;
+            const dy = touch.clientY - start.y;
+            // Swipe the drawer back to the left to close it.
+            if (dx < -70 && Math.abs(dy) < 60) setSidebarOpen(false);
+          }}
+          className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-[#DFD2C1] bg-[#F3E9DC] shadow-[0_26px_64px_-32px_rgba(33,27,27,0.5)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:static lg:translate-x-0 lg:shadow-none dark:border-[#42352F] dark:bg-[#302626] ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           } ${activeTab !== 'chat' ? 'lg:hidden' : ''}`}
         >
@@ -686,79 +747,106 @@ export default function App() {
           </div>
         </aside>
 
-        {/* Active Workspace Viewport */}
-        <main id="genius-main-viewport" tabIndex={-1} className="flex-1 overflow-hidden focus:outline-none">
-          {activeTab === 'chat' && (
-            <ChatWorkspace
-              conversation={activeConversation}
-              user={user}
-              aiConfigured={aiConfigured}
-              personalization={personalization}
-              onUpdateConversation={handleUpdateConversation}
-              onDeleteConversation={handleDeleteConversation}
-              onNewChat={handleNewChat}
-              onOpenTool={(toolId) => {
-                setSelectedTool(toolId);
-                setActiveTab('tools');
-              }}
-              onOpenVoiceAssistant={() => setVoiceOpen(true)}
-              onOpenSettings={() => setSettingsOpen(true)}
-              onNotify={notify}
-            />
-          )}
-
-          {activeTab === 'tools' && (
-            <ToolsStudio
-              initialTool={selectedTool}
-              user={user}
-              onContinueInChat={handleContinueToolInChat}
-              onOpenVoiceAssistant={() => setVoiceOpen(true)}
-              onNotify={notify}
-            />
-          )}
-
-          {activeTab === 'plans' && (
-            <SubscriptionsMpesa
-              user={user}
-              preferredCurrency={personalization.preferredCurrency || 'KES'}
-              onOpenAuth={() => setAuthModalOpen(true)}
-              onNotify={notify}
-            />
-          )}
-
-          {activeTab === 'dashboard' && (
-            <AccountDashboard
-              user={user}
-              conversations={conversations}
-              onOpenAuth={() => setAuthModalOpen(true)}
-              onUserUpdated={setUser}
-              onSignOut={handleSignOut}
-              onAccountDeleted={() => {
-                setAuthToken(null);
-                setUser(null);
-                const fresh = createBlankConversation();
-                setConversations([fresh]);
-                setActiveConvId(fresh.id);
-                setActiveTab('chat');
-                notify('Account and workspace data permanently deleted.');
-              }}
-              onSelectConversation={(id) => {
-                setActiveConvId(id);
-                setActiveTab('chat');
-              }}
-              onNavigateTab={(tab) => setActiveTab(tab)}
-              onNotify={notify}
-            />
-          )}
-
-          {activeTab === 'admin' && (
-            <AdminDashboard
-              user={user}
-              onOpenAuth={() => setAuthModalOpen(true)}
-              onUserUpdated={setUser}
-              onNotify={notify}
-            />
-          )}
+        {/* Active Workspace Viewport — visited pages stay mounted and slide over one another */}
+        <main
+          id="genius-main-viewport"
+          tabIndex={-1}
+          className="relative flex-1 overflow-hidden focus:outline-none"
+        >
+          <PageStack
+            activeId={activeTab}
+            transition={pageTransition}
+            onSwipeBack={tabHistory.current.length > 0 ? revealPreviousPage : undefined}
+            panels={[
+              {
+                id: 'chat',
+                label: 'AI Chat',
+                node: mountedTabs.includes('chat') ? (
+                  <ChatWorkspace
+                    conversation={activeConversation}
+                    user={user}
+                    aiConfigured={aiConfigured}
+                    personalization={personalization}
+                    onUpdateConversation={handleUpdateConversation}
+                    onDeleteConversation={handleDeleteConversation}
+                    onNewChat={handleNewChat}
+                    onOpenTool={(toolId) => {
+                      setSelectedTool(toolId);
+                      setActiveTab('tools');
+                    }}
+                    onOpenVoiceAssistant={() => setVoiceOpen(true)}
+                    onOpenSettings={() => setSettingsOpen(true)}
+                    onNotify={notify}
+                  />
+                ) : null,
+              },
+              {
+                id: 'tools',
+                label: 'AI Tools',
+                node: mountedTabs.includes('tools') ? (
+                  <ToolsStudio
+                    initialTool={selectedTool}
+                    user={user}
+                    onContinueInChat={handleContinueToolInChat}
+                    onOpenVoiceAssistant={() => setVoiceOpen(true)}
+                    onNotify={notify}
+                  />
+                ) : null,
+              },
+              {
+                id: 'plans',
+                label: 'Subscriptions',
+                node: mountedTabs.includes('plans') ? (
+                  <SubscriptionsMpesa
+                    user={user}
+                    preferredCurrency={personalization.preferredCurrency || 'KES'}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                    onNotify={notify}
+                  />
+                ) : null,
+              },
+              {
+                id: 'dashboard',
+                label: 'Account',
+                node: mountedTabs.includes('dashboard') ? (
+                  <AccountDashboard
+                    user={user}
+                    conversations={conversations}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                    onUserUpdated={setUser}
+                    onSignOut={handleSignOut}
+                    onAccountDeleted={() => {
+                      setAuthToken(null);
+                      setUser(null);
+                      const fresh = createBlankConversation();
+                      setConversations([fresh]);
+                      setActiveConvId(fresh.id);
+                      setActiveTab('chat');
+                      notify('Account and workspace data permanently deleted.');
+                    }}
+                    onSelectConversation={(id) => {
+                      setActiveConvId(id);
+                      setActiveTab('chat');
+                    }}
+                    onNavigateTab={(tab) => setActiveTab(tab)}
+                    onNotify={notify}
+                  />
+                ) : null,
+              },
+              {
+                id: 'admin',
+                label: 'Admin',
+                node: mountedTabs.includes('admin') ? (
+                  <AdminDashboard
+                    user={user}
+                    onOpenAuth={() => setAuthModalOpen(true)}
+                    onUserUpdated={setUser}
+                    onNotify={notify}
+                  />
+                ) : null,
+              },
+            ]}
+          />
         </main>
       </div>
 
