@@ -267,6 +267,41 @@ pre code.hljs {
   display: none;
 }
 
+/* Sliding page layers: the top page glides over the page beneath it (push),
+   and glides away to reveal the page beneath it (pop). Kept as animations so
+   no transform remains after the transition finishes. */
+@keyframes genius-page-enter {
+  from {
+    transform: translate3d(100%, 0, 0);
+    box-shadow: -30px 0 64px -34px rgba(33, 27, 27, 0.34);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    box-shadow: 0 0 0 0 rgba(33, 27, 27, 0);
+  }
+}
+
+@keyframes genius-page-leave {
+  from {
+    transform: translate3d(0, 0, 0);
+    box-shadow: -30px 0 64px -34px rgba(33, 27, 27, 0.34);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+    box-shadow: 0 0 0 0 rgba(33, 27, 27, 0);
+  }
+}
+
+.genius-page-enter {
+  animation: genius-page-enter 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.genius-page-leave {
+  animation: genius-page-leave 320ms cubic-bezier(0.4, 0, 0.2, 1);
+  will-change: transform;
+}
+
 /* Keep the mobile composer above the software keyboard and any home indicator */
 .composer-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
